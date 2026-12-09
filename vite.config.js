@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 
 const ZONES = [
   'reception',
@@ -74,10 +75,12 @@ function vyomiPanoramasPlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [vyomiPanoramasPlugin()],
+// `npm run dev:phone` serves over HTTPS on the local network: phones only allow the
+// motion sensors (head tracking + footstep detection) and WebXR on secure pages.
+export default defineConfig(({ mode }) => ({
+  plugins: [vyomiPanoramasPlugin(), ...(mode === 'phone' ? [basicSsl()] : [])],
   build: {
     outDir: 'dist',
     assetsInlineLimit: 0,
   },
-});
+}));

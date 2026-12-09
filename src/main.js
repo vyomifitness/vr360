@@ -5,6 +5,9 @@ import {
   createHotspotEntity,
 } from './components/hotspot-marker.js';
 import { StereoVRController } from './components/stereo-vr.js';
+import { createWalkUniforms, installWalkSky } from './components/walk-sky.js';
+import { WalkController } from './components/walk-controller.js';
+import { StepDetector, requestMotionPermissions } from './components/step-detector.js';
 
 // Register A-Frame custom components immediately
 registerSmoothLookComponent();
@@ -19,6 +22,8 @@ const VR_OPTICAL_FOV = 106;
 const DOLLY_DISTANCE = 1.15;
 const BASE_RIG_Y = 1.6;
 const ARRIVAL_COOLDOWN_MS = 1500;
+const KEY_WALK_CADENCE_MS = 520;
+const EDGE_TOAST_COOLDOWN_MS = 6000;
 
 const state = {
   currentZoneId: 'reception',
@@ -68,6 +73,7 @@ const vrIpdValue = document.getElementById('vr-ipd-value');
 const vrFovSlider = document.getElementById('vr-fov-slider');
 const vrFovValue = document.getElementById('vr-fov-value');
 const hudToast = document.getElementById('hud-toast');
+const vrRecenterBtn = document.getElementById('vr-recenter-btn');
 
 let toastTimer = null;
 function showToast(message, durationMs = 3400) {
@@ -206,7 +212,8 @@ function getGazeTargetHotspot() {
 
 /**
  * JioDive / Cardboard physical button (taps the screen), Enter / Space, or WebXR `select`:
- * if the gaze dot is on a floor step, click it instantly instead of waiting for the 1.5s fuse.
+ * if the gaze dot is on a floor step, click it instantly instead of waiting for the 1.5s fuse;
+ * anywhere else, take one step forward (for viewers who cannot walk around).
  */
 let lastHeadsetTriggerAt = 0;
 function triggerGazeClick() {
@@ -214,9 +221,13 @@ function triggerGazeClick() {
   const now = performance.now();
   // touchstart + pointerdown both fire for a single physical press; collapse them
   if (now - lastHeadsetTriggerAt < 350) return false;
-  const target = getGazeTargetHotspot();
-  if (!target) return false;
   lastHeadsetTriggerAt = now;
+  const target = getGazeTargetHotspot();
+  if (!target) {
+    // Not looking at a doorway ring: the button takes one step forward instead
+    walk?.step(1);
+    return true;
+  }
   vrGazeCursorEl.emit('vyomi-gaze-reset');
   target.emit('click', { cursorEl: vrGazeCursorEl, intersectedEl: target }, true);
   return true;
@@ -352,8 +363,8 @@ async function decodePanorama(zoneId) {
 
 /**
  * Runs a 60fps walkable camera dolly + FOV zoom glide without DOM/setAttribute churn.
- * In native WebXR (where headset optics lock FOV), applies a smooth sky-sphere
- * approach/scale so walls ahead visibly expand as you walk toward them.
+ * The dolly moves the viewer through the re-projected room (walk-sky shader), so walls ahead
+ * genuinely approach in every mode; in native WebXR the headset optics keep the FOV fixed.
  */
 function animateCameraGlide({
   fromFov,
@@ -362,22 +373,14 @@ function animateCameraGlide({
   fromOffsetZ,
   toOffsetX,
   toOffsetZ,
-  fromSkyScale = 1,
-  toSkyScale = 1,
-  fromSkyOffsetX = 0,
-  fromSkyOffsetZ = 0,
-  toSkyOffsetX = 0,
-  toSkyOffsetZ = 0,
   durationMs,
   easing = 'inOut',
 }) {
   return new Promise((resolve) => {
     const cam = sceneEl?.camera;
-    const rigObj = cameraRigEl?.object3D;
-    const skyObj = skyEl?.object3D;
     const isXRPresenting = Boolean(sceneEl?.renderer?.xr?.isPresenting);
 
-    if (!rigObj) {
+    if (!walk) {
       resolve();
       return;
     }
@@ -395,23 +398,12 @@ function animateCameraGlide({
           ? 2 * t * t
           : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
-      rigObj.position.set(
+      walk.holdAt(
         fromOffsetX + (toOffsetX - fromOffsetX) * eased,
-        BASE_RIG_Y,
         fromOffsetZ + (toOffsetZ - fromOffsetZ) * eased
       );
 
-      if (isXRPresenting) {
-        if (skyObj) {
-          const s = fromSkyScale + (toSkyScale - fromSkyScale) * eased;
-          skyObj.scale.set(-s, s, s);
-          skyObj.position.set(
-            fromSkyOffsetX + (toSkyOffsetX - fromSkyOffsetX) * eased,
-            0,
-            fromSkyOffsetZ + (toSkyOffsetZ - fromSkyOffsetZ) * eased
-          );
-        }
-      } else if (cam) {
+      if (!isXRPresenting && cam) {
         cam.fov = fromFov + (toFov - fromFov) * eased;
         cam.updateProjectionMatrix();
       }
@@ -457,6 +449,7 @@ async function navigateToZone(targetZoneId, options = {}) {
 
   const dirX = -Math.sin(glideAngleRad);
   const dirZ = -Math.cos(glideAngleRad);
+  const startOffset = walk ? walk.getOffset() : new THREE.Vector2();
 
   // 1. Comfort vignette + crossfade + 550ms forward dolly (1.15m) & FOV zoom (98 -> 62)
   if (comfortVignetteEl) comfortVignetteEl.classList.add('is-active');
@@ -469,16 +462,10 @@ async function navigateToZone(targetZoneId, options = {}) {
   const glideOut = animateCameraGlide({
     fromFov: BASE_FOV,
     toFov: GLIDE_IN_FOV,
-    fromOffsetX: 0,
-    fromOffsetZ: 0,
-    toOffsetX: dirX * DOLLY_DISTANCE,
-    toOffsetZ: dirZ * DOLLY_DISTANCE,
-    fromSkyScale: 1,
-    toSkyScale: 1.24,
-    fromSkyOffsetX: 0,
-    fromSkyOffsetZ: 0,
-    toSkyOffsetX: -dirX * 6.5,
-    toSkyOffsetZ: -dirZ * 6.5,
+    fromOffsetX: startOffset.x,
+    fromOffsetZ: startOffset.y,
+    toOffsetX: startOffset.x + dirX * DOLLY_DISTANCE,
+    toOffsetZ: startOffset.y + dirZ * DOLLY_DISTANCE,
     durationMs: GLIDE_OUT_DURATION_MS,
     easing: 'inOut',
   });
@@ -497,13 +484,8 @@ async function navigateToZone(targetZoneId, options = {}) {
   renderHotspotsForZone(targetZoneId);
   updateHudForZone(targetZoneId);
 
-  if (cameraRigEl?.object3D) {
-    cameraRigEl.object3D.position.set(0, BASE_RIG_Y, 0);
-  }
-  if (skyEl?.object3D) {
-    skyEl.object3D.scale.set(-1, 1, 1);
-    skyEl.object3D.position.set(0, 0, 0);
-  }
+  // New room: back on its capture point, with its own walkable area and doorways
+  walk?.setRoom(ZONE_MAP[targetZoneId], HOTSPOTS_BY_ZONE[targetZoneId]);
 
   if (smoothLook && !sceneEl?.renderer?.xr?.isPresenting) {
     smoothLook.setOrientation(ZONE_MAP[targetZoneId].initialYaw || 0, 0);
@@ -540,6 +522,7 @@ async function navigateToZone(targetZoneId, options = {}) {
 
   await Promise.all([waitMs(REVEAL_DURATION_MS), vrFadeIn, glideIn]);
 
+  walk?.release();
   state.isTransitioning = false;
 
   // 4. 1.5-second arrival cooldown before re-enabling VR gaze fusing
@@ -632,18 +615,9 @@ function setupAssetPreloader() {
 async function handleEnterTour() {
   if (state.tourEntered) return;
 
-  if (
-    typeof DeviceOrientationEvent !== 'undefined' &&
-    typeof DeviceOrientationEvent.requestPermission === 'function'
-  ) {
-    try {
-      const result = await DeviceOrientationEvent.requestPermission();
-      if (result === 'granted') {
-        sceneEl.emit('deviceorientationpermissiongranted');
-      }
-    } catch {
-      // Permission declined or unsupported; drag & arrow controls still remain fully functional
-    }
+  // Motion (footsteps) + orientation (gyro look); declined still leaves drag & keys working
+  if ((await requestMotionPermissions()) === 'granted') {
+    sceneEl.emit('deviceorientationpermissiongranted');
   }
 
   state.tourEntered = true;
@@ -653,6 +627,15 @@ async function handleEnterTour() {
   welcomeOverlay.classList.add('is-hidden');
   enterTourBtn.blur();
   sharpenSkyTexture();
+
+  setTimeout(() => {
+    showToast(
+      AFRAME.utils.device.isMobile()
+        ? 'Tap ENTER VR, put on the headset and walk a few steps to move through the club'
+        : 'Hold W to walk forward · S to step back · R to return to the centre',
+      5200
+    );
+  }, 900);
 }
 
 /**
@@ -667,6 +650,11 @@ function setupVRModeHandlers() {
   const setVRState = (enteringVR, isStereoFallback = false) => {
     state.inVR = enteringVR;
     clearTimeout(gazeCooldownTimer);
+    if (enteringVR) {
+      stepDetector.start();
+    } else {
+      stepDetector.stop();
+    }
     document.body.classList.toggle('in-vr', enteringVR);
     document.body.classList.toggle('in-stereo-vr', enteringVR && isStereoFallback);
     hudEl.setAttribute('aria-hidden', enteringVR ? 'true' : 'false');
@@ -766,10 +754,19 @@ function setupVRModeHandlers() {
 
   sceneEl.addEventListener('enter-vr', () => {
     if (!stereoVR.active) setVRState(true, false);
+    if (sceneEl.renderer?.xr?.isPresenting) walk?.onEnterXR();
   });
   sceneEl.addEventListener('exit-vr', () => {
     if (!stereoVR.active) setVRState(false, false);
+    walk?.onExitXR();
   });
+
+  if (vrRecenterBtn) {
+    vrRecenterBtn.addEventListener('click', () => {
+      vrRecenterBtn.blur();
+      walk?.recenter();
+    });
+  }
 
   if (exitVrBtn) {
     exitVrBtn.addEventListener('click', () => {
@@ -785,18 +782,8 @@ function setupVRModeHandlers() {
   enterVrBtn.addEventListener('click', async () => {
     enterVrBtn.blur();
 
-    if (
-      typeof DeviceOrientationEvent !== 'undefined' &&
-      typeof DeviceOrientationEvent.requestPermission === 'function'
-    ) {
-      try {
-        const perm = await DeviceOrientationEvent.requestPermission();
-        if (perm === 'granted') {
-          sceneEl.emit('deviceorientationpermissiongranted');
-        }
-      } catch {
-        // Proceed cleanly
-      }
+    if ((await requestMotionPermissions()) === 'granted') {
+      sceneEl.emit('deviceorientationpermissiongranted');
     }
 
     const canNativeWebXR =
@@ -817,6 +804,82 @@ function setupVRModeHandlers() {
   });
 }
 
+/**
+ * Walk-through: re-projected panoramas, footstep / key / button steps, doorway walk-through.
+ */
+const walkUniforms = createWalkUniforms();
+let walk = null;
+let lastEdgeToastAt = 0;
+
+const stepDetector = new StepDetector({
+  onStep: (count) => {
+    for (let i = 0; i < count; i += 1) {
+      if (!walk?.step(1) && state.isTransitioning) break;
+    }
+  },
+});
+
+function setupWalkThrough() {
+  installWalkSky(skyEl, walkUniforms);
+
+  walk = new WalkController({
+    sceneEl,
+    rigEl: cameraRigEl,
+    uniforms: walkUniforms,
+    baseRigY: BASE_RIG_Y,
+    isBusy: () => state.isTransitioning || !state.tourEntered,
+    onDoorway: (door, angleDeg) => navigateToZone(door.target, { angleDeg }),
+    onEdge: () => {
+      const now = performance.now();
+      if (state.inVR || now - lastEdgeToastAt < EDGE_TOAST_COOLDOWN_MS) return;
+      lastEdgeToastAt = now;
+      showToast('Edge of this area · face a doorway and keep walking to go through');
+    },
+  });
+  walk.setRoom(ZONE_MAP[state.currentZoneId], HOTSPOTS_BY_ZONE[state.currentZoneId]);
+  window.__vyomiWalk = walk;
+
+  if (!AFRAME.components['vyomi-walk-tick']) {
+    AFRAME.registerComponent('vyomi-walk-tick', {
+      tick(_t, dt) {
+        walk?.tick(dt || 0);
+      },
+    });
+  }
+  sceneEl.setAttribute('vyomi-walk-tick', '');
+
+  // Keyboard: hold W to keep walking at a natural cadence, S steps back, R recentres
+  let walkKeyTimer = null;
+  let walkKeyDir = 0;
+  const stopKeyWalk = () => {
+    clearInterval(walkKeyTimer);
+    walkKeyTimer = null;
+    walkKeyDir = 0;
+  };
+  window.addEventListener('keydown', (e) => {
+    if (window.__vyomiTourLocked || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.code === 'KeyR' && !e.repeat) {
+      walk.recenter();
+      return;
+    }
+    const dir = e.code === 'KeyW' ? 1 : e.code === 'KeyS' ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    if (e.repeat || walkKeyDir === dir) return;
+    stopKeyWalk();
+    walkKeyDir = dir;
+    walk.step(dir);
+    walkKeyTimer = setInterval(() => walk.step(dir), KEY_WALK_CADENCE_MS);
+  });
+  window.addEventListener('keyup', (e) => {
+    if ((e.code === 'KeyW' && walkKeyDir === 1) || (e.code === 'KeyS' && walkKeyDir === -1)) {
+      stopKeyWalk();
+    }
+  });
+  window.addEventListener('blur', stopKeyWalk);
+}
+
 // Initialize App
 function init() {
   if (cameraRigEl && !cameraRigEl.hasAttribute('vyomi-smooth-look')) {
@@ -830,6 +893,7 @@ function init() {
   }
 
   setupVrComfortVignette();
+  setupWalkThrough();
 
   buildRoomSwitcherPills();
   renderHotspotsForZone('reception');

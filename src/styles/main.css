@@ -346,6 +346,10 @@ body.in-stereo-vr .vr-overlay {
   right: max(14px, env(safe-area-inset-right));
 }
 
+.vr-recenter-btn {
+  left: calc(max(14px, env(safe-area-inset-left)) + 50px);
+}
+
 .vr-calibration-panel {
   position: fixed;
   top: calc(max(14px, env(safe-area-inset-top)) + 48px);

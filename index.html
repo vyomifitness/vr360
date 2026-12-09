@@ -69,7 +69,7 @@
         </button>
 
         <p class="welcome-hint">
-          Drag or use arrow keys to explore · Tap hotspots or Enter VR for headset mode
+          Drag or use arrow keys to look · W to walk · Enter VR and take a few real steps to walk through the club
         </p>
       </div>
     </div>
@@ -149,6 +149,21 @@
       <button id="exit-vr-btn" class="vr-icon-btn vr-exit-btn" type="button" aria-label="Exit VR Mode" title="Exit VR">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <!-- Top-Left Recentre: return to the centre of the current room -->
+      <button
+        id="vr-recenter-btn"
+        class="vr-icon-btn vr-recenter-btn"
+        type="button"
+        aria-label="Return to the centre of this room"
+        title="Recentre"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7" />
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+          <path d="M12 2.5V5M12 19V21.5M2.5 12H5M19 12H21.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
         </svg>
       </button>
 

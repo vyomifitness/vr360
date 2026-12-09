@@ -1,6 +1,6 @@
 /**
  * Register custom A-Frame component for buttery-smooth 360° camera damping
- * (desktop mouse/trackpad drag inertia + smooth keyboard arrow & WASD acceleration + trackpad wheel pan)
+ * (desktop mouse/trackpad drag inertia + smooth keyboard arrow & A/D acceleration + trackpad wheel pan)
  * while preserving native WebXR VR headset & mobile gyroscope tracking.
  */
 export function registerSmoothLookComponent() {
@@ -48,8 +48,7 @@ export function registerSmoothLookComponent() {
         ArrowDown: false,
         KeyA: false,
         KeyD: false,
-        KeyW: false,
-        KeyS: false,
+        // W / S are reserved for walking (main.js walk-through)
       };
 
       this.isVR = false;
@@ -261,8 +260,8 @@ export function registerSmoothLookComponent() {
 
       const leftHeld = this.keys.ArrowLeft || this.keys.KeyA;
       const rightHeld = this.keys.ArrowRight || this.keys.KeyD;
-      const upHeld = this.keys.ArrowUp || this.keys.KeyW;
-      const downHeld = this.keys.ArrowDown || this.keys.KeyS;
+      const upHeld = this.keys.ArrowUp;
+      const downHeld = this.keys.ArrowDown;
 
       const yawInput = (leftHeld ? 1 : 0) - (rightHeld ? 1 : 0);
       const pitchInput = (upHeld ? 1 : 0) - (downHeld ? 1 : 0);
