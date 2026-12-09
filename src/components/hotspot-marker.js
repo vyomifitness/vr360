@@ -318,7 +318,18 @@ export function registerHotspotComponents() {
  * Builds a sleek, flat circular Matterport-style floor "step" ring at y = 0.05m
  * with concentric white & brushed gold rings and a clean floating pill label just above it.
  */
-export function createHotspotEntity({ target, label, angleDeg, radius = 5.0 }) {
+const EYE_HEIGHT_ABOVE_RING = 1.55; // camera rig y (1.6m) minus ring y (0.05m)
+const REFERENCE_RADIUS = 5.0; // distance at which the ring geometry is authored 1:1
+
+export function createHotspotEntity({ target, label, angleDeg, pitchDeg, radius = 5.0 }) {
+  // Doorway placement: derive the floor distance from where the threshold sits below the horizon.
+  if (typeof pitchDeg === 'number') {
+    const clampedPitch = THREE.MathUtils.clamp(pitchDeg, 6, 60);
+    radius = EYE_HEIGHT_ABOVE_RING / Math.tan(THREE.MathUtils.degToRad(clampedPitch));
+  }
+  // Scale with distance so a far doorway ring looks the same size as a near one.
+  const scale = radius / REFERENCE_RADIUS;
+
   const rad = THREE.MathUtils.degToRad(angleDeg);
   const x = -Math.sin(rad) * radius;
   const z = -Math.cos(rad) * radius;
@@ -327,6 +338,7 @@ export function createHotspotEntity({ target, label, angleDeg, radius = 5.0 }) {
   const root = document.createElement('a-entity');
   root.setAttribute('position', `${x.toFixed(3)} ${y} ${z.toFixed(3)}`);
   root.setAttribute('rotation', `0 ${angleDeg} 0`);
+  root.setAttribute('scale', `${scale.toFixed(3)} ${scale.toFixed(3)} ${scale.toFixed(3)}`);
   root.setAttribute(
     'vyomi-hotspot',
     `target: ${target}; label: ${label}; angleDeg: ${angleDeg}`

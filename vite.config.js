@@ -14,6 +14,7 @@ const ZONES = [
   'zumba',
   'wellness',
   'mens-locker',
+  'wellness-2',
   'womens-locker',
 ];
 

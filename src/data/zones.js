@@ -85,6 +85,14 @@ export const ZONES = [
     shortName: "Men's Locker",
     subtitle: 'Navy & Gold Changing Sanctuary',
     initialYaw: 4,
+    nextZone: 'wellness-2',
+  },
+  {
+    id: 'wellness-2',
+    name: 'Wellness Suite II',
+    shortName: 'Wellness II',
+    subtitle: "Recovery Rooms Beside the Men's Locker",
+    initialYaw: -15,
     nextZone: 'womens-locker',
   },
   {
@@ -100,73 +108,83 @@ export const ZONES = [
 export const ZONE_MAP = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 /**
- * Floor-level Matterport-style "Step" ring definitions per room.
- * Placed flat on the floor plane (y = 0.05m, radius = 4.9m–5.2m) along open walkways
- * and entrances so they sit cleanly below eye-level with ~1m architectural breathing room
- * and never obstruct wall logos, mirrors, or the reception desk.
+ * Floor-level Matterport-style "Step" rings, one per doorway / room entrance.
  *
- * Angle convention (matching <a-sky rotation="0 -90 0">):
- *   angleDeg = (0.5 - u) * 360, where u is horizontal image position [0..1].
+ * Each ring is placed on the floor exactly where the entrance threshold appears in the
+ * panorama, so it reads as "walk through this door" rather than floating mid-room.
+ *
+ *   angleDeg: horizontal direction of the doorway.
+ *             Matches <a-sky rotation="0 -90 0">: angleDeg = (0.5 - u) * 360,
+ *             where u is the horizontal image position [0..1].
+ *   pitchDeg: how far below the horizon the door threshold (floor line) sits in the
+ *             panorama: pitchDeg = (v - 0.5) * 180, where v is the vertical image position.
+ *             The ring's floor distance is derived from it (eye height / tan(pitch)),
+ *             and the ring is scaled with distance so it keeps the same on-screen size.
  */
 export const HOTSPOTS_BY_ZONE = {
   reception: [
-    { target: 'sofa-area', label: 'Lounge Area', angleDeg: 46, radius: 5.0 },
-    { target: 'strength', label: 'Strength Floor', angleDeg: -64, radius: 5.0 },
-    { target: 'cabins', label: 'Private Cabins', angleDeg: -108, radius: 5.1 },
-    { target: 'wellness', label: 'Wellness Suite', angleDeg: -156, radius: 5.1 },
-    { target: 'wall', label: 'Feature Wall', angleDeg: 160, radius: 5.0 },
+    { target: 'sofa-area', label: 'Lounge Area', angleDeg: 140, pitchDeg: 30 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -50, pitchDeg: 13 },
+    { target: 'cabins', label: 'Private Cabins', angleDeg: -100, pitchDeg: 21 },
+    { target: 'wellness', label: 'Wellness Suite', angleDeg: -160, pitchDeg: 18 },
+    { target: 'wall', label: 'Feature Wall', angleDeg: 165, pitchDeg: 14 },
   ],
   'sofa-area': [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 130, radius: 5.0 },
-    { target: 'strength', label: 'Strength Floor', angleDeg: -72, radius: 5.0 },
-    { target: 'cabins', label: 'Next · Private Cabins', angleDeg: -118, radius: 5.1 },
-    { target: 'pilates', label: 'Pilates Studio', angleDeg: -162, radius: 5.2 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 128, pitchDeg: 18 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -68, pitchDeg: 14 },
+    { target: 'cabins', label: 'Next · Private Cabins', angleDeg: -112, pitchDeg: 20 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: -157, pitchDeg: 10 },
   ],
   cabins: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 144, radius: 5.0 },
-    { target: 'pilates', label: 'Pilates Studio', angleDeg: 75, radius: 5.0 },
-    { target: 'wall', label: 'Next · Feature Wall', angleDeg: -98, radius: 5.1 },
-    { target: 'strength', label: 'Strength Floor', angleDeg: -146, radius: 5.0 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 150, pitchDeg: 22 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: 80, pitchDeg: 20 },
+    { target: 'wall', label: 'Next · Feature Wall', angleDeg: -95, pitchDeg: 18 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -140, pitchDeg: 24 },
   ],
   wall: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -126, radius: 5.1 },
-    { target: 'mens-locker', label: "Men's Locker", angleDeg: -164, radius: 5.1 },
-    { target: 'strength', label: 'Next · Strength Floor', angleDeg: 152, radius: 5.0 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: -118, pitchDeg: 22 },
+    { target: 'mens-locker', label: "Men's Locker", angleDeg: -160, pitchDeg: 18 },
+    { target: 'strength', label: 'Next · Strength Floor', angleDeg: 150, pitchDeg: 30 },
   ],
   strength: [
-    { target: 'dumbbells', label: 'Next · Dumbbell Section', angleDeg: 100, radius: 5.0 },
-    { target: 'hyrox', label: 'HYROX Arena', angleDeg: 0, radius: 5.1 },
-    { target: 'reception', label: 'Back to Reception', angleDeg: -158, radius: 4.9 },
+    { target: 'dumbbells', label: 'Next · Dumbbell Section', angleDeg: 95, pitchDeg: 16 },
+    { target: 'hyrox', label: 'HYROX Arena', angleDeg: 0, pitchDeg: 12 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: -160, pitchDeg: 18 },
   ],
   dumbbells: [
-    { target: 'strength', label: 'Strength Floor', angleDeg: -79, radius: 5.0 },
-    { target: 'hyrox', label: 'Next · HYROX Arena', angleDeg: -115, radius: 5.1 },
-    { target: 'reception', label: 'Back to Reception', angleDeg: 115, radius: 5.0 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: 95, pitchDeg: 54 },
+    { target: 'hyrox', label: 'Next · HYROX Arena', angleDeg: -95, pitchDeg: 54 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 180, pitchDeg: 54 },
   ],
   hyrox: [
-    { target: 'pilates', label: 'Next · Pilates Studio', angleDeg: 0, radius: 5.1 },
-    { target: 'strength', label: 'Strength Floor', angleDeg: 120, radius: 5.0 },
-    { target: 'reception', label: 'Back to Reception', angleDeg: -162, radius: 5.0 },
+    { target: 'pilates', label: 'Next · Pilates Studio', angleDeg: -55, pitchDeg: 11 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: 140, pitchDeg: 14 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: -165, pitchDeg: 24 },
   ],
   pilates: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 72, radius: 5.0 },
-    { target: 'zumba', label: 'Next · Zumba Studio', angleDeg: -158, radius: 5.0 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 84, pitchDeg: 11 },
+    { target: 'zumba', label: 'Next · Zumba Studio', angleDeg: -170, pitchDeg: 30 },
   ],
   zumba: [
-    { target: 'pilates', label: 'Pilates Studio', angleDeg: 120, radius: 5.0 },
-    { target: 'reception', label: 'Back to Reception', angleDeg: 168, radius: 5.0 },
-    { target: 'wellness', label: 'Next · Wellness Suite', angleDeg: -155, radius: 5.0 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: 171, pitchDeg: 33 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 130, pitchDeg: 40 },
+    { target: 'wellness', label: 'Next · Wellness Suite', angleDeg: 104, pitchDeg: 38 },
   ],
   wellness: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 70, radius: 5.2 },
-    { target: 'mens-locker', label: "Next · Men's Locker", angleDeg: -152, radius: 5.0 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 66, pitchDeg: 16 },
+    { target: 'mens-locker', label: "Next · Men's Locker", angleDeg: -172, pitchDeg: 40 },
   ],
   'mens-locker': [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 148, radius: 5.0 },
-    { target: 'womens-locker', label: "Next · Women's Locker", angleDeg: -162, radius: 5.1 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 150, pitchDeg: 30 },
+    { target: 'wellness-2', label: 'Next · Wellness Suite II', angleDeg: -156, pitchDeg: 27 },
+    { target: 'womens-locker', label: "Women's Locker", angleDeg: -170, pitchDeg: 16 },
+  ],
+  'wellness-2': [
+    { target: 'mens-locker', label: "Back to Men's Locker", angleDeg: 66, pitchDeg: 16 },
+    { target: 'womens-locker', label: "Next · Women's Locker", angleDeg: -172, pitchDeg: 40 },
   ],
   'womens-locker': [
-    { target: 'reception', label: 'Back to Reception', angleDeg: 12, radius: 5.0 },
-    { target: 'sofa-area', label: 'Next · Lounge Area', angleDeg: 58, radius: 5.1 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 8, pitchDeg: 26 },
+    { target: 'sofa-area', label: 'Next · Lounge Area', angleDeg: 56, pitchDeg: 18 },
   ],
 };
