@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0B0C" />
+    <title>VYOMI Tour Remote</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0B0C'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23D4AF37' stroke-width='2.5'/%3E%3Cpath d='M21 22 L32 45 L43 22' fill='none' stroke='%23FAF7F2' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles/remote.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <div class="brand">
+          <span class="brand-name">VYOMI</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">TOUR REMOTE</span>
+        </div>
+        <button id="disconnect-btn" class="link-btn" type="button" hidden>Disconnect</button>
+      </header>
+
+      <!-- Step 1: pair with the headset -->
+      <section id="pair-view" class="view" aria-labelledby="pair-title">
+        <h1 id="pair-title" class="title">Guide the tour</h1>
+        <p class="lede">
+          On the headset phone, open the tour and tap <strong>REMOTE</strong> (top right). Enter the
+          4-digit code it shows.
+        </p>
+        <form id="pair-form" class="pair-form" autocomplete="off">
+          <label class="label" for="code-input">PAIRING CODE</label>
+          <input
+            id="code-input"
+            class="code-input"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="4"
+            placeholder="0000"
+            aria-describedby="pair-error"
+          />
+          <button id="pair-btn" class="primary-btn" type="submit">Connect</button>
+          <p id="pair-error" class="error" role="alert"></p>
+        </form>
+      </section>
+
+      <!-- Step 2: control -->
+      <section id="control-view" class="view" hidden aria-label="Tour controls">
+        <div class="status-row">
+          <span id="link-status" class="status" data-tone="idle">Connecting…</span>
+          <span id="mode-badge" class="badge" hidden>IN VR</span>
+        </div>
+
+        <div class="room-card">
+          <p class="label">NOW IN</p>
+          <h2 id="room-name" class="room-name">—</h2>
+          <p id="room-sub" class="room-sub"></p>
+          <canvas id="room-map" class="room-map" aria-label="Room map: viewer position, facing direction and doorways"></canvas>
+          <p class="hint">Tap a gold doorway on the map to take the viewer through it.</p>
+        </div>
+
+        <div class="pad" role="group" aria-label="Movement">
+          <button class="pad-btn pad-turn-left" data-cmd="turn" data-deg="45" type="button" aria-label="Turn left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5V3" /><path d="M5.6 7A8 8 0 1 1 4 12" /></svg>
+            <span>Turn left</span>
+          </button>
+          <button class="pad-btn pad-forward" data-cmd="step" data-dir="1" type="button" aria-label="Step forward">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5" /><path d="M6 11l6-6 6 6" /></svg>
+            <span>Step forward</span>
+          </button>
+          <button class="pad-btn pad-turn-right" data-cmd="turn" data-deg="-45" type="button" aria-label="Turn right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7h4V3" /><path d="M18.4 7A8 8 0 1 0 20 12" /></svg>
+            <span>Turn right</span>
+          </button>
+          <button class="pad-btn pad-turn-around" data-cmd="turn" data-deg="180" type="button" aria-label="Turn around">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9" /><path d="M20 4v5h-5" /><path d="M20 12a8 8 0 0 1-14 5.3L4 15" /><path d="M4 20v-5h5" /></svg>
+            <span>Turn around</span>
+          </button>
+          <button class="pad-btn pad-back" data-cmd="step" data-dir="-1" type="button" aria-label="Step back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M6 13l6 6 6-6" /></svg>
+            <span>Step back</span>
+          </button>
+          <button class="pad-btn pad-center" data-cmd="recenter" type="button" aria-label="Back to the centre of the room">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /></svg>
+            <span>Centre</span>
+          </button>
+        </div>
+
+        <div class="block">
+          <p class="label">GO TO A ROOM</p>
+          <div id="room-grid" class="room-grid"></div>
+        </div>
+
+        <div class="block">
+          <p class="label">SHOW A MESSAGE IN THE HEADSET</p>
+          <div id="say-chips" class="chips"></div>
+          <form id="say-form" class="say-form" autocomplete="off">
+            <input id="say-input" class="say-input" maxlength="90" placeholder="Type a short message…" />
+            <button class="primary-btn small" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <p id="config-error" class="error center" hidden>
+        The phone remote is not set up on this site yet (missing realtime settings).
+      </p>
+    </main>
+    <script type="module" src="/src/remote/remote-app.js"></script>
+  </body>
+</html>
