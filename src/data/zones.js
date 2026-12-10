@@ -196,10 +196,9 @@ export const HOTSPOTS_BY_ZONE = {
     { target: 'reception', label: 'Back to Reception', angleDeg: 8, pitchDeg: 26 },
     { target: 'ladies-dressing', label: 'Next · Ladies Dressing Area', angleDeg: 52, pitchDeg: 20 },
   ],
-  // Ladies Dressing Area (360 rebuilt from a wide photo): "Wellness Zone" exit on the mirror wall
+  // Ladies Dressing Area 360: "Wellness Zone" doorway behind, locker benches behind-left
   'ladies-dressing': [
-    { target: 'wellness-2', label: "Women's Wellness", angleDeg: -54, pitchDeg: 20 },
-    { target: 'womens-locker', label: "Back to Women's Locker", angleDeg: 180, pitchDeg: 34 },
-    { target: 'wall', label: 'Next · Feature Wall', angleDeg: 140, pitchDeg: 32 },
+    { target: 'wellness-2', label: "Women's Wellness", angleDeg: 180, pitchDeg: 13 },
+    { target: 'womens-locker', label: "Back to Women's Locker", angleDeg: 148, pitchDeg: 20 },
   ],
 };
