@@ -337,21 +337,32 @@ function updateHudForZone(zoneId) {
 }
 
 /**
- * Applies maximum native sharpness to the sky equirectangular texture
- * (no mipmap downsampling blur, LinearFilter + max anisotropy + sRGB).
+ * Applies maximum sharpness to the sky equirectangular texture: full-resolution mip chain
+ * (the sky shader picks mips seam-safely with a slight sharpening bias) + max anisotropy + sRGB.
+ * Mipmaps keep the 4K panoramas crisp without shimmer when a VR eye shows them smaller than
+ * 1:1. The previous room's texture is freed from the GPU (it re-uploads if revisited), so
+ * phones never hold more than one or two 4K panoramas in video memory.
  */
+let lastSkyMap = null;
+
 function sharpenSkyTexture() {
   if (!skyEl || !sceneEl || !sceneEl.renderer) return;
   const mesh = skyEl.getObject3D('mesh');
   const map = mesh?.material?.map;
   if (!map) return;
 
+  if (lastSkyMap && lastSkyMap !== map) lastSkyMap.dispose();
+  const firstSetup = lastSkyMap !== map;
+  lastSkyMap = map;
+  if (!firstSetup && map.userData.vyomiSharpened) return;
+
   const maxAniso = sceneEl.renderer.capabilities?.getMaxAnisotropy?.() || 16;
-  map.generateMipmaps = false;
-  map.minFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
   map.anisotropy = maxAniso;
   map.colorSpace = THREE.SRGBColorSpace;
+  map.userData.vyomiSharpened = true;
   map.needsUpdate = true;
 }
 

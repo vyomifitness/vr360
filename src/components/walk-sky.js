@@ -101,7 +101,16 @@ vec2 vyomiWalkUv() {
 
 const FRAGMENT_MAP = /* glsl */ `
 #ifdef USE_MAP
-  vec4 sampledDiffuseColor = texture2D( map, vyomiWalkUv() );
+  // Seam-safe mip selection: take derivatives from whichever u parameterisation is continuous
+  // here, so the wrap-around line behind the viewer never drops to a blurry mip. Gradients are
+  // scaled slightly (~ -0.3 LOD bias) for extra crispness; anisotropic filtering keeps it clean.
+  vec2 vyomiUv = vyomiWalkUv();
+  vec2 vyomiUvB = vec2( fract( vyomiUv.x + 0.5 ) - 0.5, vyomiUv.y );
+  vec2 vyomiDxA = dFdx( vyomiUv ), vyomiDyA = dFdy( vyomiUv );
+  vec2 vyomiDxB = dFdx( vyomiUvB ), vyomiDyB = dFdy( vyomiUvB );
+  bool vyomiUseB = abs( vyomiDxA.x ) + abs( vyomiDyA.x ) > abs( vyomiDxB.x ) + abs( vyomiDyB.x );
+  vec4 sampledDiffuseColor = textureGrad( map, vyomiUv,
+    ( vyomiUseB ? vyomiDxB : vyomiDxA ) * 0.8, ( vyomiUseB ? vyomiDyB : vyomiDyA ) * 0.8 );
   diffuseColor *= sampledDiffuseColor;
 #endif
 `;
@@ -121,7 +130,7 @@ function patchMaterial(material, uniforms) {
       .replace('void main() {', `${FRAGMENT_DECLARATIONS}\nvoid main() {`)
       .replace('#include <map_fragment>', FRAGMENT_MAP);
   };
-  material.customProgramCacheKey = () => 'vyomi-walk-sky-v1';
+  material.customProgramCacheKey = () => 'vyomi-walk-sky-v2';
   material.needsUpdate = true;
 }
 
