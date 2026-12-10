@@ -67,6 +67,20 @@
           <p class="hint">Tap a gold doorway on the map to take the viewer through it.</p>
         </div>
 
+        <div class="live-card">
+          <div class="live-head">
+            <p class="label">VIEWER'S VIEW</p>
+            <span id="live-badge" class="live-badge" data-state="idle"><i aria-hidden="true"></i>LIVE</span>
+          </div>
+          <div class="live-frame">
+            <canvas id="live-view" class="live-view" aria-label="Live mirror of what the viewer is looking at"></canvas>
+            <span class="live-reticle" aria-hidden="true"></span>
+            <p id="live-caption" class="live-caption"></p>
+            <p id="live-empty" class="live-empty">The viewer's view appears here once they enter the tour.</p>
+          </div>
+          <p class="hint">Follows the viewer's head as they look around, so you can describe what is in front of them.</p>
+        </div>
+
         <div class="pad" role="group" aria-label="Movement">
           <button class="pad-btn pad-turn-left" data-cmd="turn" data-deg="45" type="button" aria-label="Turn left">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5V3" /><path d="M5.6 7A8 8 0 1 1 4 12" /></svg>
