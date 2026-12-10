@@ -16,6 +16,10 @@
   ],
   "rewrites": [
     {
+      "source": "/remote",
+      "destination": "/remote.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

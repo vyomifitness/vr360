@@ -3,3 +3,8 @@ dist
 .netlify
 .vercel
 .DS_Store
+
+# Local environment (Supabase keys for the phone remote)
+.env
+.env.local
+.env.*.local

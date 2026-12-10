@@ -82,5 +82,12 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: 'dist',
     assetsInlineLimit: 0,
+    rollupOptions: {
+      // Two pages: the tour, and the guide's phone remote
+      input: {
+        main: path.resolve('index.html'),
+        remote: path.resolve('remote.html'),
+      },
+    },
   },
 }));

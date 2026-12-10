@@ -8,6 +8,8 @@ import { StereoVRController } from './components/stereo-vr.js';
 import { createWalkUniforms, installWalkSky } from './components/walk-sky.js';
 import { WalkController } from './components/walk-controller.js';
 import { StepDetector, requestMotionPermissions } from './components/step-detector.js';
+import { HeadsetCaption } from './components/headset-caption.js';
+import { setupHeadsetLink } from './remote/headset-link.js';
 
 // Register A-Frame custom components immediately
 registerSmoothLookComponent();
@@ -74,6 +76,8 @@ const vrFovSlider = document.getElementById('vr-fov-slider');
 const vrFovValue = document.getElementById('vr-fov-value');
 const hudToast = document.getElementById('hud-toast');
 const vrRecenterBtn = document.getElementById('vr-recenter-btn');
+const remoteBtn = document.getElementById('remote-btn');
+const remotePanel = document.getElementById('remote-panel');
 
 let toastTimer = null;
 function showToast(message, durationMs = 3400) {
@@ -525,6 +529,12 @@ async function navigateToZone(targetZoneId, options = {}) {
   walk?.release();
   state.isTransitioning = false;
 
+  // In the headset, name the room on arrival so viewers always know where they are
+  if (state.inVR) {
+    const zone = ZONE_MAP[targetZoneId];
+    caption?.show(zone.name, zone.subtitle);
+  }
+
   // 4. 1.5-second arrival cooldown before re-enabling VR gaze fusing
   if (state.inVR) {
     scheduleGazeCooldownUnlock();
@@ -843,6 +853,8 @@ function setupWalkThrough() {
     AFRAME.registerComponent('vyomi-walk-tick', {
       tick(_t, dt) {
         walk?.tick(dt || 0);
+        caption?.tick(dt || 0);
+        headsetLink?.tick();
       },
     });
   }
@@ -880,6 +892,77 @@ function setupWalkThrough() {
   window.addEventListener('blur', stopKeyWalk);
 }
 
+/**
+ * Phone remote: a second phone pairs with a 4-digit code and guides the viewer.
+ */
+let caption = null;
+let headsetLink = null;
+
+function viewerYawDeg() {
+  const cam = sceneEl?.camera;
+  if (!cam) return 0;
+  const dir = new THREE.Vector3();
+  cam.getWorldDirection(dir);
+  return THREE.MathUtils.radToDeg(Math.atan2(-dir.x, -dir.z));
+}
+
+function turnView(deg) {
+  if (sceneEl?.renderer?.xr?.isPresenting) {
+    walk?.turnXR(deg);
+    return;
+  }
+  const smoothLook = cameraRigEl?.components?.['vyomi-smooth-look'];
+  if (smoothLook) smoothLook.targetYaw += THREE.MathUtils.degToRad(deg);
+}
+
+function notifyViewer(message, durationMs = 3400) {
+  if (state.inVR) caption?.show(message, '', durationMs);
+  else showToast(message, durationMs);
+}
+
+function setupPhoneRemote() {
+  caption = new HeadsetCaption(sceneEl);
+  if (!remoteBtn || !remotePanel) return;
+
+  headsetLink = setupHeadsetLink({
+    getState: () => {
+      const pos = walk ? walk.viewerPosition() : new THREE.Vector2();
+      return {
+        zone: state.currentZoneId,
+        yawDeg: Math.round(viewerYawDeg()),
+        x: +pos.x.toFixed(2),
+        z: +pos.y.toFixed(2),
+        roomRadius: walk ? +walk.roomRadius.toFixed(2) : 7,
+        maxWalk: walk ? +walk.maxWalk.toFixed(2) : 2.4,
+        inVR: state.inVR,
+        tourEntered: state.tourEntered,
+        transitioning: state.isTransitioning,
+      };
+    },
+    actions: {
+      goto: (zoneId) => {
+        if (state.tourEntered && ZONE_MAP[zoneId]) navigateToZone(zoneId);
+      },
+      step: (dir) => walk?.step(dir),
+      turn: (deg) => {
+        if (state.tourEntered && !state.isTransitioning) turnView(deg);
+      },
+      recenter: () => walk?.recenter(),
+      say: (text) => notifyViewer(text, 4800),
+    },
+    notify: (message) => notifyViewer(message),
+    elements: {
+      openBtn: remoteBtn,
+      panel: remotePanel,
+      closeBtn: document.getElementById('remote-panel-close'),
+      codeEl: document.getElementById('remote-code'),
+      qrEl: document.getElementById('remote-qr'),
+      urlEl: document.getElementById('remote-url'),
+      statusEl: document.getElementById('remote-status'),
+    },
+  });
+}
+
 // Initialize App
 function init() {
   if (cameraRigEl && !cameraRigEl.hasAttribute('vyomi-smooth-look')) {
@@ -894,6 +977,7 @@ function init() {
 
   setupVrComfortVignette();
   setupWalkThrough();
+  setupPhoneRemote();
 
   buildRoomSwitcherPills();
   renderHotspotsForZone('reception');

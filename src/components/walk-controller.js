@@ -206,6 +206,25 @@ export class WalkController {
     this.manualHold = false;
   }
 
+  /**
+   * WebXR: snap-turn the world around the viewer's head (the remote's "turn" button).
+   * The rig pivots, then shifts so the head stays exactly where it was.
+   */
+  turnXR(deg) {
+    const rig = this.rigEl?.object3D;
+    const cam = this.sceneEl?.camera;
+    if (!rig || !cam) return;
+    const before = new THREE.Vector3();
+    const after = new THREE.Vector3();
+    cam.getWorldPosition(before);
+    rig.rotation.y += THREE.MathUtils.degToRad(deg);
+    rig.updateMatrixWorld(true);
+    cam.getWorldPosition(after);
+    this.rigBase.x -= after.x - before.x;
+    this.rigBase.z -= after.z - before.z;
+    this.applyRig();
+  }
+
   getOffset() {
     return this.offset.clone();
   }
