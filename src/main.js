@@ -27,8 +27,11 @@ const ARRIVAL_COOLDOWN_MS = 1500;
 const KEY_WALK_CADENCE_MS = 520;
 const EDGE_TOAST_COOLDOWN_MS = 6000;
 
+// The tour opens on the first room in ZONES (the Feature Wall)
+const START_ZONE_ID = ZONES[0].id;
+
 const state = {
-  currentZoneId: 'reception',
+  currentZoneId: START_ZONE_ID,
   isTransitioning: false,
   tourEntered: false,
   inVR: false,
@@ -80,6 +83,7 @@ const remoteBtn = document.getElementById('remote-btn');
 const remotePanel = document.getElementById('remote-panel');
 
 let toastTimer = null;
+let stereoVR = null; // split-screen phone VR (set up in the VR mode setup)
 function showToast(message, durationMs = 3400) {
   if (!hudToast) return;
   hudToast.textContent = message;
@@ -333,21 +337,32 @@ function updateHudForZone(zoneId) {
 }
 
 /**
- * Applies maximum native sharpness to the sky equirectangular texture
- * (no mipmap downsampling blur, LinearFilter + max anisotropy + sRGB).
+ * Applies maximum sharpness to the sky equirectangular texture: full-resolution mip chain
+ * (the sky shader picks mips seam-safely with a slight sharpening bias) + max anisotropy + sRGB.
+ * Mipmaps keep the 4K panoramas crisp without shimmer when a VR eye shows them smaller than
+ * 1:1. The previous room's texture is freed from the GPU (it re-uploads if revisited), so
+ * phones never hold more than one or two 4K panoramas in video memory.
  */
+let lastSkyMap = null;
+
 function sharpenSkyTexture() {
   if (!skyEl || !sceneEl || !sceneEl.renderer) return;
   const mesh = skyEl.getObject3D('mesh');
   const map = mesh?.material?.map;
   if (!map) return;
 
+  if (lastSkyMap && lastSkyMap !== map) lastSkyMap.dispose();
+  const firstSetup = lastSkyMap !== map;
+  lastSkyMap = map;
+  if (!firstSetup && map.userData.vyomiSharpened) return;
+
   const maxAniso = sceneEl.renderer.capabilities?.getMaxAnisotropy?.() || 16;
-  map.generateMipmaps = false;
-  map.minFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
   map.anisotropy = maxAniso;
   map.colorSpace = THREE.SRGBColorSpace;
+  map.userData.vyomiSharpened = true;
   map.needsUpdate = true;
 }
 
@@ -698,7 +713,7 @@ function setupVRModeHandlers() {
     }
   };
 
-  const stereoVR = new StereoVRController(sceneEl, {
+  stereoVR = new StereoVRController(sceneEl, {
     baseFov: BASE_FOV,
     opticalFov: VR_OPTICAL_FOV,
     onEnter: () => setVRState(true, true),
@@ -898,12 +913,31 @@ function setupWalkThrough() {
 let caption = null;
 let headsetLink = null;
 
+const _viewDir = new THREE.Vector3();
+
 function viewerYawDeg() {
   const cam = sceneEl?.camera;
   if (!cam) return 0;
-  const dir = new THREE.Vector3();
-  cam.getWorldDirection(dir);
-  return THREE.MathUtils.radToDeg(Math.atan2(-dir.x, -dir.z));
+  cam.getWorldDirection(_viewDir);
+  return THREE.MathUtils.radToDeg(Math.atan2(-_viewDir.x, -_viewDir.z));
+}
+
+/** Head pitch in degrees (+ = looking up), for the guide's live view */
+function viewerPitchDeg() {
+  const cam = sceneEl?.camera;
+  if (!cam) return 0;
+  cam.getWorldDirection(_viewDir);
+  return THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(_viewDir.y, -1, 1)));
+}
+
+/** Horizontal field of view the viewer sees (one eye in VR) */
+function viewerHfovDeg() {
+  if (sceneEl?.renderer?.xr?.isPresenting) return 90;
+  if (state.inVR && stereoVR?.opticalFov) return stereoVR.opticalFov;
+  const cam = sceneEl?.camera;
+  if (!cam) return 90;
+  const vfov = THREE.MathUtils.degToRad(cam.fov);
+  return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(vfov / 2) * cam.aspect));
 }
 
 function turnView(deg) {
@@ -930,6 +964,8 @@ function setupPhoneRemote() {
       return {
         zone: state.currentZoneId,
         yawDeg: Math.round(viewerYawDeg()),
+        pitchDeg: Math.round(viewerPitchDeg()),
+        hfovDeg: Math.round(viewerHfovDeg()),
         x: +pos.x.toFixed(2),
         z: +pos.y.toFixed(2),
         roomRadius: walk ? +walk.roomRadius.toFixed(2) : 7,
@@ -980,8 +1016,8 @@ function init() {
   setupPhoneRemote();
 
   buildRoomSwitcherPills();
-  renderHotspotsForZone('reception');
-  updateHudForZone('reception');
+  renderHotspotsForZone(START_ZONE_ID);
+  updateHudForZone(START_ZONE_ID);
   setupAssetPreloader();
   setupVRModeHandlers();
   setupHeadsetButtonTrigger();
@@ -989,8 +1025,8 @@ function init() {
   // Ensure crisp full-resolution DPR, initial arrival orientation, and sky sharpness
   const applyInitialOrientation = () => {
     const smoothLook = cameraRigEl?.components?.['vyomi-smooth-look'];
-    if (smoothLook && !state.tourEntered && state.currentZoneId === 'reception') {
-      smoothLook.setOrientation(ZONE_MAP.reception?.initialYaw || 0, 0);
+    if (smoothLook && !state.tourEntered && state.currentZoneId === START_ZONE_ID) {
+      smoothLook.setOrientation(ZONE_MAP[START_ZONE_ID]?.initialYaw || 0, 0);
     }
   };
 

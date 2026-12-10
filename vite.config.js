@@ -4,10 +4,10 @@ import { defineConfig } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
 const ZONES = [
+  'wall',
   'reception',
   'sofa-area',
   'cabins',
-  'wall',
   'strength',
   'dumbbells',
   'hyrox',
@@ -17,6 +17,7 @@ const ZONES = [
   'mens-locker',
   'wellness-2',
   'womens-locker',
+  'ladies-dressing',
 ];
 
 const SUPPORTED_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];

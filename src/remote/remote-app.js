@@ -1,5 +1,6 @@
 import { ZONES, ZONE_MAP, HOTSPOTS_BY_ZONE } from '../data/zones.js';
 import { joinChannel, isRemoteConfigured, isValidCode } from './channel.js';
+import { createLiveView } from './live-view.js';
 
 /**
  * The guide's phone: pairs with a headset by code, then sends commands and shows where the
@@ -34,6 +35,18 @@ const roomGrid = $('room-grid');
 const sayChips = $('say-chips');
 const sayForm = $('say-form');
 const sayInput = $('say-input');
+const liveCanvas = $('live-view');
+const liveBadge = $('live-badge');
+const liveCaption = $('live-caption');
+const liveEmpty = $('live-empty');
+
+let liveView = null;
+try {
+  liveView = createLiveView(liveCanvas);
+} catch (err) {
+  console.warn('[remote] live view unavailable', err);
+}
+if (!liveView) liveEmpty.textContent = "This phone's browser can't show the live view.";
 
 let link = null;
 let headsetOnline = false;
@@ -104,14 +117,35 @@ function renderViewer() {
   roomName.textContent = zone ? zone.name : 'Waiting for the headset…';
   roomSub.textContent = zone ? zone.subtitle : '';
   modeBadge.hidden = !viewer?.inVR;
+  renderLiveView();
   for (const btn of roomGrid.children) {
     btn.classList.toggle('is-active', Boolean(viewer) && btn.dataset.zone === viewer.zone);
   }
   drawMap();
 }
 
+const DIRECTION_NAMES = ['ahead', 'ahead-left', 'left', 'behind-left', 'behind', 'behind-right', 'right', 'ahead-right'];
+
+function renderLiveView() {
+  const active = Boolean(viewer && viewer.tourEntered && liveView);
+  liveEmpty.hidden = active;
+  liveCanvas.classList.toggle('is-active', active);
+  const fresh = performance.now() - lastStateAt < 6000;
+  liveBadge.dataset.state = active && fresh && headsetOnline ? 'live' : 'idle';
+  if (!active) {
+    liveCaption.textContent = '';
+    return;
+  }
+  liveView.update(viewer);
+  const zone = ZONE_MAP[viewer.zone];
+  const pitch = viewer.pitchDeg ?? 0;
+  const look = pitch > 25 ? ' · looking up' : pitch < -30 ? ' · looking down' : '';
+  liveCaption.textContent = `${zone?.shortName || ''}${viewer.transitioning ? ' · moving…' : look}`;
+}
+
 function updateLinkStatus() {
   const fresh = performance.now() - lastStateAt < 6000;
+  liveBadge.dataset.state = liveView && viewer?.tourEntered && headsetOnline && fresh ? 'live' : 'idle';
   if (!link) setStatus('Connecting…', 'idle');
   else if (!headsetOnline) setStatus('Headset not connected · check the code', 'warn');
   else if (viewer && !viewer.tourEntered) setStatus('Connected · waiting for the viewer to enter the tour', 'idle');

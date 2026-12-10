@@ -60,7 +60,9 @@ export function setupHeadsetLink({
       s.zone !== lastSent.zone ||
       s.inVR !== lastSent.inVR ||
       s.transitioning !== lastSent.transitioning ||
-      Math.abs(s.yawDeg - lastSent.yawDeg) > 2 ||
+      Math.abs(((s.yawDeg - lastSent.yawDeg + 540) % 360) - 180) > 2 ||
+      Math.abs((s.pitchDeg ?? 0) - (lastSent.pitchDeg ?? 0)) > 2 ||
+      Math.abs((s.hfovDeg ?? 0) - (lastSent.hfovDeg ?? 0)) > 3 ||
       Math.hypot(s.x - lastSent.x, s.z - lastSent.z) > 0.04;
     if (!force && !changed && now - lastSentAt < STATE_HEARTBEAT_MS) return;
     if (!force && now - lastSentAt < STATE_MIN_INTERVAL_MS) return;
